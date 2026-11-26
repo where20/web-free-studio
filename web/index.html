@@ -629,20 +629,23 @@ function renderAccounts() {
   $("acctCount").textContent = list.length;
   const limit = STATE.limits.freeDailyLimit ?? 15;
   const conc = STATE.limits.maxActivePerAccount ?? 2;
-  // 按平台分组统计
+  // 按平台分组统计（即梦 UI 隐藏时不统计/不渲染即梦组）
   const groups = { paba: [], dreamina: [] };
   for (const a of list) (groups[(a.provider || "paba")] ||= []).push(a);
   const onlineCount = (arr) => arr.filter((a) => a.status === "online" && !a.disabled).length;
   $("poolSum").textContent = list.length
-    ? `Paba ${onlineCount(groups.paba)}/${groups.paba.length} · 即梦 ${onlineCount(groups.dreamina)}/${groups.dreamina.length}`
+    ? DREAMINA_UI_HIDDEN
+      ? `Paba ${onlineCount(groups.paba)}/${groups.paba.length}`
+      : `Paba ${onlineCount(groups.paba)}/${groups.paba.length} · 即梦 ${onlineCount(groups.dreamina)}/${groups.dreamina.length}`
     : "未接入";
   box.innerHTML = "";
   if (!list.length) {
     box.innerHTML = `<div class="hint">还没有账号。下面新增一个，或终端运行 <code>npm run account</code>。</div>`;
     return;
   }
-  // 平台分组渲染：PabaTV 在前、即梦在后
-  for (const key of ["paba", "dreamina"]) {
+  // 平台分组渲染：PabaTV 在前、即梦在后（UI 隐藏时跳过即梦组）
+  const groupKeys = DREAMINA_UI_HIDDEN ? ["paba"] : ["paba", "dreamina"];
+  for (const key of groupKeys) {
     const arr = groups[key];
     if (!arr || !arr.length) continue;
     const meta = PROVIDER_META[key] || { label: key, hint: "" };
@@ -2020,9 +2023,11 @@ function connect() {
 
 // 即梦入口隐藏（变量已全部声明后执行）
 if (DREAMINA_UI_HIDDEN) {
+  // 注意：必须用内联 style.display="none"，CSS 里 .srcseg button/.tabs button 显式设置了 display，
+  // 会覆盖 [hidden] 的 UA 默认 display:none，仅设 hidden 属性不生效。
   document
     .querySelectorAll('[data-src="dreamina"], [data-filter="dreamina"], [data-provider="dreamina"]')
-    .forEach((el) => { el.hidden = true; });
+    .forEach((el) => { el.hidden = true; el.style.display = "none"; el.disabled = true; });
   if (SOURCE === "dreamina") { SOURCE = "paba"; localStorage.setItem("fs.source", "paba"); }
   if (TASK_FILTER === "dreamina") { TASK_FILTER = "all"; localStorage.setItem("fs.taskFilter", "all"); }
   document.querySelectorAll("#sourceSeg button").forEach((b) => {
