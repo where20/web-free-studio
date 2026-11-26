@@ -526,14 +526,8 @@ let SIFTQ = null; // /api/siftq/state 的快照
 let DREAMINA = null; // /api/dreamina/state 的快照
 // 即梦 UI 开关：上游免费额度收紧（2026-11-26），入口隐藏但后端/账号/产物全保留。
 // 恢复使用：把 true 改回 false 刷新页面即可（也可顺带清掉账号的 cooldownUntil）。
+// 注意：必须在 SOURCE/TASK_FILTER 声明之后执行（下面 IIFE），否则 TDZ 引用错误会让整页脚本崩掉。
 const DREAMINA_UI_HIDDEN = true;
-if (DREAMINA_UI_HIDDEN) {
-  document
-    .querySelectorAll('[data-src="dreamina"], [data-filter="dreamina"], [data-provider="dreamina"]')
-    .forEach((el) => { el.hidden = true; });
-  if (SOURCE === "dreamina") { SOURCE = "paba"; localStorage.setItem("fs.source", "paba"); }
-  if (TASK_FILTER === "dreamina") { TASK_FILTER = "all"; localStorage.setItem("fs.taskFilter", "all"); }
-}
 let SOURCE = localStorage.getItem("fs.source") || "paba";
 let activeAccount = localStorage.getItem("fs.account") || "";
 let TASK_FILTER = localStorage.getItem("fs.taskFilter") || "all"; // all | paba | veda | siftq
@@ -2022,6 +2016,18 @@ function connect() {
   es.addEventListener("sync_error", (e) => { const d = JSON.parse(e.data); toast("同步失败：" + d.message, true); refresh(); });
   es.addEventListener("login", (e) => { if (JSON.parse(e.data).phase === "ok") toast("账号授权成功"); });
   es.addEventListener("log", () => refresh());
+}
+
+// 即梦入口隐藏（变量已全部声明后执行）
+if (DREAMINA_UI_HIDDEN) {
+  document
+    .querySelectorAll('[data-src="dreamina"], [data-filter="dreamina"], [data-provider="dreamina"]')
+    .forEach((el) => { el.hidden = true; });
+  if (SOURCE === "dreamina") { SOURCE = "paba"; localStorage.setItem("fs.source", "paba"); }
+  if (TASK_FILTER === "dreamina") { TASK_FILTER = "all"; localStorage.setItem("fs.taskFilter", "all"); }
+  document.querySelectorAll("#sourceSeg button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.src === SOURCE);
+  });
 }
 
 document.querySelectorAll("#sourceSeg button").forEach((b) => {
