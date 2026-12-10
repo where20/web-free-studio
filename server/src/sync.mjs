@@ -134,7 +134,12 @@ async function syncAccountInner(account, { limit = RUNTIME.listLimit, mirror = t
   const mirroredBytes = 0;
 
   try {
-    const me = await lane.me();
+    // 身份 + 任务列表合并成一次浏览器调用：ego 每次 exec 有 ~0.9s 固定开销
+    // （进程冷启），两次调用等于白烧一次；纯 HTTP 平台照旧走两次也无所谓。
+    const batch = cfg.hasListTasks
+      ? await lane.meAndList(limit)
+      : { me: await lane.me(), list: null, listError: null };
+    const me = batch.me;
     if (me && me.ok) {
       await upsertAccount({
         id: account.id,
@@ -170,7 +175,19 @@ async function syncAccountInner(account, { limit = RUNTIME.listLimit, mirror = t
       return { accountId: account.id, synced: 0, provider: cfg.id };
     }
 
-    const res = await lane.listTasks(limit);
+    // 列表拉不到不算账号掉线（身份已经验过了）：记一笔错误，别把 online 翻成 error
+    if (batch.listError) {
+      await upsertAccount({
+        id: account.id,
+        status: "online",
+        lastError: `列表拉取失败：${batch.listError.message}`,
+        lastErrorAt: Date.now(),
+      });
+      await logEvent("sync_list_failed", `[${account.label}] 列表拉取失败：${batch.listError.message}`, {
+        accountId: account.id,
+      });
+    }
+    const res = batch.list;
     const rows = Array.isArray(res?.data) ? res.data : [];
     for (const t of rows) {
       const base = normalizeField(t);
@@ -247,8 +264,18 @@ async function syncAccountInner(account, { limit = RUNTIME.listLimit, mirror = t
 export async function syncAll(opts = {}) {
   const accounts = await listAccounts();
   const out = [];
+  const now = Date.now();
   for (const a of accounts) {
     if (a.status === "new" || a.status === "removed" || a.disabled) continue;
+    // 登录态已失效：短时间内别再试。每次重试都是一次必死的浏览器冷启
+    // （ego 每账号 ~2s × 账号数），自动同步按兵不动，等用户重新授权。
+    if (
+      !opts.force &&
+      a.status === "logged_out" &&
+      now - (a.lastErrorAt || 0) < RUNTIME.loggedOutRetryMs
+    ) {
+      continue;
+    }
     out.push(await syncAccount(a, opts));
   }
   return out;
@@ -256,9 +283,12 @@ export async function syncAll(opts = {}) {
 
 /**
  * 自适应同步：有任务在排队/生成时用快节奏（默认 20s），
- * 全空闲时退回慢节奏（默认 45s），避免空转和无谓的上游请求。
+ * 全空闲时退回慢节奏（默认 120s），避免空转和无谓的上游请求。
  */
-export function startScheduler({ intervalMs = RUNTIME.syncIntervalMs, fastMs = RUNTIME.syncFastMs } = {}) {
+export function startScheduler({
+  intervalMs = RUNTIME.syncIdleMs,
+  fastMs = RUNTIME.syncFastMs,
+} = {}) {
   let timer = null;
   let busy = false;
   let stopped = false;

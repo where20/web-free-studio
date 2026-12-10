@@ -154,6 +154,10 @@ export const RUNTIME = {
   headless: process.env.HEADED === "1" ? false : true,
   syncIntervalMs: Number(process.env.SYNC_INTERVAL_MS || 45_000),
   syncFastMs: Number(process.env.SYNC_FAST_MS || 20_000),
+  // 全空闲时的同步节奏：浏览器通道每次调用都有冷启成本，空转要更慢
+  syncIdleMs: Number(process.env.SYNC_IDLE_MS || 120_000),
+  // 登录态已失效的账号，自动同步多久内不再重试（手动点同步不受限）
+  loggedOutRetryMs: Number(process.env.LOGGED_OUT_RETRY_MS || 10 * 60_000),
   listLimit: 40,
   challengeTimeoutMs: Number(process.env.CHALLENGE_TIMEOUT_MS || 150_000),
   mirrorPerSync: Number(process.env.MIRROR_PER_SYNC || 6),

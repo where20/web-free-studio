@@ -158,7 +158,7 @@ async function main() {
         const r = await syncOne(id);
         console.log(JSON.stringify(r, null, 1));
       } else {
-        const r = await syncAll();
+        const r = await syncAll({ force: true });
         console.log(JSON.stringify(r, null, 1));
       }
       return;

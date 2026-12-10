@@ -1,11 +1,16 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { Page, sleep } from "./cdp.mjs";
 import { getBrowser } from "./chrome.mjs";
 import { ASSET_DIR, UPSTREAM, providerConfig } from "./config.mjs";
 import { readCookies, writeCookies } from "./cookies.mjs";
+
+/** ego 连续失败多少次后进入冷却，以及冷却时长 */
+const EGO_FAIL_THRESHOLD = Number(process.env.EGO_FAIL_THRESHOLD || 3);
+const EGO_COOLDOWN_MS = Number(process.env.EGO_COOLDOWN_MS || 60_000);
 
 export class AuthError extends Error {
   constructor(message = "未登录或登录已失效") {
@@ -56,6 +61,28 @@ export function jsFetchExpr(apiPath, { method = "GET", headers = {}, body = null
   })()`;
 }
 
+/** cookie 罐指纹：内容没变就不必再往浏览器里灌一遍（省 6~14 次 CDP 往返/次调用） */
+export function jarSigOf(jar) {
+  if (!Array.isArray(jar) || !jar.length) return "";
+  const s = jar
+    .map((c) => `${c.name}=${c.value}`)
+    .sort()
+    .join(";");
+  return createHash("sha1").update(s).digest("hex").slice(0, 16);
+}
+
+/** 把多个 api 调用拼成一次页内脚本：一次 spawn 拿回全部响应（每个仍各自带 25s 超时） */
+export function batchExpr(apis) {
+  const steps = apis
+    .map((a) => `  out.push(await (${jsFetchExpr(a.path, a.opts || {})}));`)
+    .join("\n");
+  return `(async () => {
+  const out = [];
+${steps}
+  return out;
+})()`;
+}
+
 /** 两个后端共用的业务逻辑：只要求子类实现 exec(expr) */
 class BaseLane {
   constructor(account) {
@@ -91,10 +118,11 @@ class BaseLane {
     return rows;
   }
 
-  async api(apiPath, opts = {}) {
-    const payload = await this.exec(jsFetchExpr(apiPath, opts));
+  /** 把一次页内 fetch 的返回映射成业务数据 / 标准错误（api 与 batch 共用） */
+  interpret(payload) {
     if (!payload || typeof payload.status !== "number") throw new UpstreamError("上游响应异常");
-    if (payload.status === 0) {
+    const { status, json } = payload;
+    if (status === 0) {
       // 页内请求超时/被中断：后台重置页面，下次调用换新标签页
       this.resetPage?.().catch(() => {});
       throw new UpstreamError(`上游请求超时（${payload.text || "no response"}）`, {
@@ -103,8 +131,11 @@ class BaseLane {
         payload,
       });
     }
-    const { status, json } = payload;
-    if (status === 401) throw new AuthError(json?.error?.message);
+    // 登录态失效：这次注入的 cookie 罐作废，下次调用强制重灌后再试
+    if (status === 401) {
+      this.invalidateInject?.();
+      throw new AuthError(json?.error?.message);
+    }
     if (status === 403 && json?.error?.code === "challenge_required") {
       throw new ChallengeError(json.error.message);
     }
@@ -116,6 +147,47 @@ class BaseLane {
       });
     }
     return json;
+  }
+
+  async api(apiPath, opts = {}) {
+    return this.interpret(await this.exec(jsFetchExpr(apiPath, opts)));
+  }
+
+  /**
+   * 身份 + 任务列表一次拿回（同步的高频路径）。
+   * 合并成单次 exec：ego 每次调用有 ~0.9s 固定开销，两次调用等于白烧一次冷启。
+   * me 失败照旧抛错（账号真的掉了）；list 失败只带回 listError，不推翻 me 的在线判定。
+   */
+  async meAndList(limit = 40) {
+    return this.run(async () => {
+      const go = async () => {
+        const out = await this.exec(
+          batchExpr([{ path: this.cfg.mePath }, { path: `/v1/videos?limit=${limit}` }]),
+        );
+        if (!Array.isArray(out) || out.length !== 2) throw new UpstreamError("批量响应异常");
+        const me = this.interpret(out[0]);
+        let list = null;
+        let listError = null;
+        try {
+          list = this.interpret(out[1]);
+        } catch (e) {
+          if (e instanceof ChallengeError || e instanceof AuthError) throw e;
+          listError = e;
+        }
+        return { me, list, listError };
+      };
+      try {
+        return await go();
+      } catch (e) {
+        // 人机验证：过一次验证页再重跑整批
+        if (e instanceof ChallengeError) {
+          const ok = await this.solveChallenge();
+          if (ok) return go();
+        }
+        // 401 的「重灌 cookie 再试」在 exec 层做过，这里不再重试，避免来回打转
+        throw e;
+      }
+    });
   }
 
   async call(apiPath, opts = {}) {
@@ -447,6 +519,17 @@ export class EgoLane extends BaseLane {
   constructor(account) {
     super(account);
     this.spaceName = `fs-${account.id}`;
+    // 已灌进浏览器的 cookie 罐指纹。ego 的 taskSpace 是常驻浏览器上下文，
+    // cookie 一旦写进去就一直在，同一份 jar 不需要每次调用重灌。
+    this._injectedSig = null;
+    // 连续失败计数 + 冷却窗口：ego 挂掉时不要每 45s 再 spawn 一个必死进程
+    this._failStreak = 0;
+    this._cooldownUntil = 0;
+  }
+
+  /** cookie 罐变了 / 401 之后：作废注入指纹，下次调用强制重灌 */
+  invalidateInject() {
+    this._injectedSig = null;
   }
 
   get bin() {
@@ -511,26 +594,56 @@ const page = await task.newPage();
 await page.goto(${JSON.stringify(this.cfg.videoPage)}, { timeout: 45000 });
 console.log("__FS__" + JSON.stringify({ ok: true }));
 `;
-    return this.execRaw(script, 90_000);
+    const out = await this.execRaw(script, 90_000);
+    // 新 tab 的上下文可能被重置过，cookie 指纹作废，下次强制重灌
+    this._injectedSig = null;
+    return out;
+  }
+
+  /** 连续失败到阈值就进冷却：宁可明确报「通道不可用」，也不要反复 spawn 必死进程 */
+  tripBreaker(e) {
+    this._failStreak += 1;
+    if (this._failStreak >= EGO_FAIL_THRESHOLD) {
+      this._cooldownUntil = Date.now() + EGO_COOLDOWN_MS;
+      this._failStreak = 0;
+      return Object.assign(
+        new Error(
+          `ego 通道连续失败，冷却 ${Math.round(EGO_COOLDOWN_MS / 1000)}s：${e.message}`,
+        ),
+        { code: "ego_cooldown" },
+      );
+    }
+    // 未到阈值：后台重建标签页，本次直接失败，避免把车道拖成几分钟
+    this.resetPage?.().catch(() => {});
+    return e;
   }
 
   async exec(expr, timeoutMs = 60_000) {
+    const wait = this._cooldownUntil - Date.now();
+    if (wait > 0) {
+      throw Object.assign(
+        new Error(`ego 通道冷却中（${Math.ceil(wait / 1000)}s 后自动恢复）`),
+        { code: "ego_cooldown" },
+      );
+    }
     try {
       // 参考素材的 data URL 可能有几 MB，塞进 -e 参数会撞 ARG_MAX：改走临时文件
+      let out;
       if (expr.length > 120_000) {
         const tmp = path.join(os.tmpdir(), `fs-expr-${Date.now()}-${Math.random().toString(36).slice(2)}.js`);
         await fs.writeFile(tmp, expr, "utf8");
         try {
-          return await this.execOnceFromFile(tmp, timeoutMs);
+          out = await this.execOnceFromFile(tmp, timeoutMs);
         } finally {
           await fs.rm(tmp, { force: true }).catch(() => {});
         }
+      } else {
+        out = await this.execOnce(expr, timeoutMs);
       }
-      return await this.execOnce(expr, timeoutMs);
+      this._failStreak = 0;
+      return out;
     } catch (e) {
-      // 页面忙/超时：后台重建标签页，本次直接失败，避免把车道拖成几分钟
-      this.resetPage?.().catch(() => {});
-      throw e;
+      throw this.tripBreaker(e);
     }
   }
 
@@ -619,9 +732,11 @@ if (${inject ? "true" : "false"}) {
   }
 
   /** 表达式放在临时文件里，避免命令行参数超长 */
-  async execOnceFromFile(exprFile, timeoutMs = 60_000) {
+  async execOnceFromFile(exprFile, timeoutMs = 60_000, opts = {}) {
     const jar = await this.cookies();
-    const inject = jar.length > 0;
+    const sig = jarSigOf(jar);
+    const skip = !opts.forceInject && sig && this._injectedSig === sig;
+    const inject = jar.length > 0 && !skip;
     const script = `
 const fs = await import("node:fs/promises");
 const SPACE = ${JSON.stringify(this.spaceName)};
@@ -639,12 +754,21 @@ try { await page.setDefaultTimeout(EVAL_TO); } catch {}
 const value = await page.evaluate(EXPR);
 console.log("__FS__" + JSON.stringify(value === undefined ? null : value));
 `;
-    return this.execRaw(script, timeoutMs);
+    const value = await this.execRaw(script, timeoutMs);
+    if (inject && sig) this._injectedSig = sig;
+    if (skip && value && typeof value === "object" && value.status === 401) {
+      this._injectedSig = null;
+      return this.execOnceFromFile(exprFile, timeoutMs, { ...opts, forceInject: true });
+    }
+    return value;
   }
 
   async execOnce(expr, timeoutMs = 60_000, opts = {}) {
     const jar = opts.clear ? [] : await this.cookies();
-    const inject = Boolean(opts.clear) || jar.length > 0;
+    const sig = opts.clear ? "" : jarSigOf(jar);
+    // 同一份 jar 已经在浏览器的 taskSpace 上下文里：跳过 delete+set 那 6~14 次 CDP 往返
+    const skip = !opts.clear && !opts.forceInject && sig && this._injectedSig === sig;
+    const inject = Boolean(opts.clear) || (jar.length > 0 && !skip);
     const script = `
 const SPACE = ${JSON.stringify(this.spaceName)};
 const EXPR = ${JSON.stringify(expr)};
@@ -660,7 +784,14 @@ try { await page.setDefaultTimeout(EVAL_TO); } catch {}
 const value = await page.evaluate(EXPR);
 console.log("__FS__" + JSON.stringify(value === undefined ? null : value));
 `;
-    return this.execRaw(script, timeoutMs);
+    const value = await this.execRaw(script, timeoutMs);
+    if (inject && sig) this._injectedSig = sig;
+    // 跳过注入却拿到 401：浏览器里的 cookie 已被换掉/过期，重灌一次再试（只重试一次）
+    if (skip && value && typeof value === "object" && value.status === 401) {
+      this._injectedSig = null;
+      return this.execOnce(expr, timeoutMs, { ...opts, forceInject: true });
+    }
+    return value;
   }
 
   async solveChallenge({ timeoutMs = 150_000 } = {}) {

@@ -738,7 +738,7 @@ export function createServer() {
 
       if (p === "/api/sync" && req.method === "POST") {
         const body = await readBody(req).catch(() => ({}));
-        const out = body.accountId ? [await syncOne(body.accountId)] : await syncAll();
+        const out = body.accountId ? [await syncOne(body.accountId)] : await syncAll({ force: true });
         return json(res, 200, { results: out });
       }
 
