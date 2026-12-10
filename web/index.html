@@ -948,11 +948,13 @@ function renderQuota() {
       <span class="track"><i class="${totalLeft === 0 ? "full" : ""}" style="width:${pct}%"></i></span>`;
     const blocked = !usable.length || totalLeft <= 0;
     $("btnGen").disabled = blocked;
-    $("genHint").textContent = !usable.length
-      ? "没有在线账号，先到「设置中心 → 账号池」授权。"
-      : totalLeft <= 0
-        ? "账号池今日免费额度已全部用完，等明天重置。"
-        : "提交时不锁死账号，后端按「在途少 → 剩余多 → 最久未用」自动轮询切换；想固定账号可在上方选具体账号。";
+    $("genHint").textContent = STATE.runtime?.pabaAuto === false
+      ? "Paba 自动同步已关闭：它依赖常驻浏览器过真人验证，过不了无人值守这条线。手动点「同步」可拉一次上游记录；要恢复自动跑设 PABA_AUTO=1。"
+      : !usable.length
+        ? "没有在线账号，先到「设置中心 → 账号池」授权。"
+        : totalLeft <= 0
+          ? "账号池今日免费额度已全部用完，等明天重置。"
+          : "提交时不锁死账号，后端按「在途少 → 剩余多 → 最久未用」自动轮询切换；想固定账号可在上方选具体账号。";
     return;
   }
 

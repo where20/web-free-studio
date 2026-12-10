@@ -556,7 +556,12 @@ export function createServer() {
             submitConcurrency: RUNTIME.submitConcurrency,
             minSubmitIntervalMs: RUNTIME.minSubmitIntervalMs,
           },
-          runtime: { headless: RUNTIME.headless, syncIntervalMs: RUNTIME.syncIntervalMs },
+          runtime: {
+            headless: RUNTIME.headless,
+            syncIntervalMs: RUNTIME.syncIntervalMs,
+            // Paba 默认不参与自动调度：浏览器常驻 + 验证态滑动续期，过不了无人值守
+            pabaAuto: process.env.PABA_AUTO === "1",
+          },
           upstream: UPSTREAM.origin,
           siteEntry: UPSTREAM.videoPage,
         });

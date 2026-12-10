@@ -49,7 +49,7 @@ async function doctor() {
       `upstream    https://www.paba.tv -> ${upstream}`,
       `headless    ${RUNTIME.headless ? "on（HEADED=1 可关）" : "off"}`,
       `api port    ${RUNTIME.port}`,
-      `sync every  ${RUNTIME.syncIntervalMs}ms`,
+      `paba auto   ${process.env.PABA_AUTO === "1" ? "on" : "off（默认，需手动同步）"}`,
     ].join("\n"),
   );
 }
@@ -104,11 +104,18 @@ async function main() {
       } catch {}
       await fs.writeFile(lockFile, JSON.stringify({ pid: process.pid, port: RUNTIME.port, at: Date.now() }));
       const server = await startServer();
-      const stopScheduler = startScheduler();
+      // Paba 的可用性建立在「浏览器常驻 + 验证态滑动续期」上，过不了无人值守这条线。
+      // 默认不参与自动调度（不后台同步、不产生浏览器调用）；
+      // 手动点「同步」仍然可用，需要恢复自动跑设 PABA_AUTO=1。
+      const pabaAuto = process.env.PABA_AUTO === "1";
+      const stopScheduler = pabaAuto ? startScheduler() : () => {};
       const stopVeda = startVedaScheduler();
       const stopSiftq = startSiftqScheduler();
       console.log(`▶ 本地工作台  http://localhost:${RUNTIME.port}`);
       console.log(`▶ SSE 事件    http://localhost:${RUNTIME.port}/api/events`);
+      console.log(pabaAuto
+        ? `▶ Paba 自动同步：开（每 ${RUNTIME.syncIdleMs / 1000}s 空闲 / ${RUNTIME.syncFastMs / 1000}s 活跃）`
+        : `▶ Paba 自动同步：关（需手动同步；PABA_AUTO=1 可恢复）`);
       const shutdown = async () => {
         console.log("\n… 收尾中");
         stopScheduler();
