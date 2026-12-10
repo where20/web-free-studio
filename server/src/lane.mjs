@@ -91,7 +91,7 @@ class BaseLane {
     this.locked = Promise.resolve();
   }
 
-  /** 平台差异配置：默认 paba，Dreamina 走字节 passport 体系 */
+  /** 平台差异配置：默认 paba */
   get cfg() {
     return providerConfig(this.account);
   }
@@ -430,23 +430,16 @@ export class ChromeLane extends BaseLane {
     for (const n of this.cfg.cookieNames) {
       await page.send("Network.deleteCookies", { name: n, url: this.cfg.cookieSetUrl }).catch(() => {});
     }
-    const isDreamina = this.cfg.id === "dreamina";
     for (const c of jar) {
       await page
         .send("Network.setCookie", {
           name: c.name,
           value: c.value,
           url: this.cfg.cookieSetUrl,
-          // Paba 保持历史行为（强制 httpOnly/secure、不传 domain）；
-          // 字节 passport 的 secure/httpOnly/domain 各异，必须原样注入才生效
-          ...(isDreamina
-            ? {
-                path: c.path || "/",
-                httpOnly: c.httpOnly !== false,
-                secure: c.secure !== false,
-                ...(c.domain ? { domain: c.domain } : {}),
-              }
-            : { path: "/", httpOnly: true, secure: true }),
+          // Paba 保持历史行为：强制 httpOnly/secure、不传 domain
+          path: "/",
+          httpOnly: true,
+          secure: true,
           ...(c.expires ? { expires: c.expires } : {}),
         })
         .catch(() => {});
@@ -455,7 +448,7 @@ export class ChromeLane extends BaseLane {
 
   async loginWithPassword(email, password) {
     if (!this.cfg.loginPath) {
-      throw Object.assign(new Error(`${this.cfg.id} 不支持密码登录（字节登录有滑块验证），请改用 Cookie 导入或 ego 接管`), {
+      throw Object.assign(new Error(`${this.cfg.id} 不支持密码登录，请改用 Cookie 导入或 ego 接管`), {
         code: "login_unsupported",
       });
     }
@@ -669,7 +662,7 @@ console.log("__FS__" + JSON.stringify(rows));
   /** 用邮箱密码在该账号的环境里登录，成功后回读 cookie */
   async loginWithPassword(email, password) {
     if (!this.cfg.loginPath) {
-      throw Object.assign(new Error(`${this.cfg.id} 不支持密码登录（字节登录有滑块验证），请改用 Cookie 导入或 ego 接管`), {
+      throw Object.assign(new Error(`${this.cfg.id} 不支持密码登录，请改用 Cookie 导入或 ego 接管`), {
         code: "login_unsupported",
       });
     }
@@ -701,12 +694,10 @@ console.log("__FS__" + JSON.stringify(rows));
 
   /**
    * 生成 ego 脚本里「导航到平台 + 注入 cookie」的公共片段。
-   * Paba 保持历史行为（强制 path/httpOnly/secure、不传 domain），
-   * 字节 passport 的 cookie 属性各异，按原始属性注入才生效。
+   * Paba 保持历史行为：强制 path/httpOnly/secure、不传 domain。
    */
   egoInjectBlock(jar, inject) {
     const cfg = this.cfg;
-    const raw = cfg.id === "dreamina";
     return `
 const cur = await page.url();
 if (!String(cur).startsWith(${JSON.stringify(cfg.origin)})) {
@@ -721,9 +712,7 @@ if (${inject ? "true" : "false"}) {
     try {
       await page.cdp("Network.setCookie", {
         name: c.name, value: c.value, url: ${JSON.stringify(cfg.cookieSetUrl)},
-        ...(${raw}
-          ? { path: c.path || "/", httpOnly: c.httpOnly !== false, secure: c.secure !== false, ...(c.domain ? { domain: c.domain } : {}) }
-          : { path: "/", httpOnly: true, secure: true }),
+        path: "/", httpOnly: true, secure: true,
         ...(c.expires ? { expires: c.expires } : {}),
       });
     } catch {}

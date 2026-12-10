@@ -30,7 +30,6 @@ import { addClient, emit } from "./events.mjs";
 import { Page, sleep } from "./cdp.mjs";
 import { vedaOverview, vedaGenerate, vedaSyncAll, vedaCancelJob } from "./veda-service.mjs";
 import { siftqOverview, siftqGenerate, siftqSyncAll } from "./siftq-service.mjs";
-import { dreaminaOverview, dreaminaGenerate, dreaminaSyncAll } from "./dreamina-service.mjs";
 import { buildVoiceover, buildAllTones } from "./providers/voiceover.mjs";
 import { precheckPrompt } from "./providers/precheck.mjs";
 import { planDuration } from "./providers/duration-plan.mjs";
@@ -615,23 +614,12 @@ export function createServer() {
         return json(res, 200, planDuration(body.provider || "paba", body));
       }
 
-      /* ---------- 即梦 Dreamina（agent 短剧会话通道，独立模块） ---------- */      if (p === "/api/dreamina/state") return json(res, 200, await dreaminaOverview());
-
-      if (p === "/api/dreamina/generate" && req.method === "POST") {
-        const body = await readBody(req);
-        return json(res, 200, await dreaminaGenerate(body));
-      }
-
-      if (p === "/api/dreamina/sync" && req.method === "POST") {
-        return json(res, 200, await dreaminaSyncAll());
-      }
-
       // 兜底：用系统默认浏览器打开登录页（受控 Chrome 起不来时，人工登录 + 导出 Cookie）
       if (p === "/api/open-site") {
         const target = url.searchParams.get("url") || UPSTREAM.loginPage;
-        const allowed = ["https://www.paba.tv", "https://dreamina.capcut.com"];
+        const allowed = ["https://www.paba.tv"];
         if (!allowed.some((prefix) => target.startsWith(prefix))) {
-          return json(res, 400, { error: "只允许打开已接入的平台（PabaTV / 即梦）" });
+          return json(res, 400, { error: "只允许打开已接入的平台（PabaTV）" });
         }
         const cmd =
           process.platform === "darwin" ? ["open", [target]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", target]] : ["xdg-open", [target]];
@@ -660,8 +648,8 @@ export function createServer() {
         let id = String(body.id || "").replace(/[^\w-]/g, "").replace(/^-+|-+$/g, "");
         if (!id) id = `acct-${Date.now().toString(36)}`;
         const backend = body.backend || process.env.LANE || "chrome";
-        const provider = ["paba", "dreamina"].includes(body.provider) ? body.provider : "paba";
-        // id 必须全局唯一：Dreamina 账号请带 dm- 前缀（前端自动加），避免 cookie/usage 文件与 Paba 串号
+        const provider = "paba";
+        // id 必须全局唯一：不同 provider 的账号不能共用一个 id（否则 cookie/usage 串号）
         const existing = await getAccount(id);
         if (existing && (existing.provider || "paba") !== provider) {
           throw Object.assign(new Error(`id「${id}」已被 ${existing.provider || "paba"} 占用，请换一个备注`), {
@@ -765,7 +753,7 @@ export function createServer() {
         const src = row.asset?.video;
         if (!src) return json(res, 400, { error: "这条任务还没有本地成片，先等出片镜像" });
         const provider = row.provider || "paba";
-        const preset = provider === "dreamina" ? "dreamina" : "paba-tv";
+        const preset = "paba-tv";
         const scriptPath = path.join(WEB_DIR, "..", "scripts", "clean-watermark.mjs");
         const { spawnSync } = await import("node:child_process");
         const r = spawnSync(process.execPath, [scriptPath, src, "--preset", preset, "--force"], { encoding: "utf8" });

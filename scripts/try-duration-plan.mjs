@@ -8,7 +8,7 @@ const cases = [
 ];
 
 for (const [name, prompt] of cases) {
-  for (const prov of ["paba", "dreamina"]) {
+  for (const prov of ["paba"]) {
     const r = planDuration(prov, { prompt, duration: 5 });
     console.log(`\n【${name}】${prov} → ${r.label} 目标 ${r.target}s / 单段 ${r.recommended}s（单段上限 ${r.singleMax}）${r.fits ? " ✅ 一段搞定" : " ⚠ 需拆 " + r.segments.map(s=>s.duration).join("+")}`);
     r.reasons.forEach((x) => console.log("   · " + x));

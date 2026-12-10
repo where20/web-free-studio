@@ -153,8 +153,7 @@ async function syncAccountInner(account, { limit = RUNTIME.listLimit, mirror = t
       throw new AuthError("登录态失效，请重新授权该账号");
     }
 
-    // 没有上游任务列表接口的平台（如 Dreamina）：只校验身份，不拉任务。
-    // 生成端点尚未接入，额度留待接入提交链路时再校准（本地账本按 0 处理）。
+    // 没有上游任务列表接口的平台：只校验身份，不拉任务（PROVIDERS.hasListTasks=false）
     if (!cfg.hasListTasks) {
       await upsertAccount({
         id: account.id,

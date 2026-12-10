@@ -70,9 +70,6 @@
   .badge.done{color:var(--ok)} .badge.pending,.badge.queued,.badge.running{color:var(--warn)} .badge.failed,.badge.error{color:var(--err)}
   .badge.needs_input{color:#7a45d6}
   .badge.stale{color:#8a6d3b}
-  .bizask{margin:6px 0 2px;font-size:11.5px;line-height:1.5;color:#6b46c1;background:#f5f0ff;border:1px solid #e2d6ff;border-radius:7px;padding:6px 8px}
-  .bizask b{display:block;font-size:11px;color:#7a45d6;margin-bottom:2px}
-  .bizask button{margin-top:5px;border:1px solid #7a45d6;background:#fff;color:#7a45d6;font-size:11px;padding:2px 10px;border-radius:6px;cursor:pointer}
   .failmsg{margin:6px 0 2px;font-size:11.5px;line-height:1.5;color:#c53030;background:#fff5f5;border:1px solid #feb2b2;border-radius:7px;padding:6px 8px}
   .badge.local{left:auto;right:8px;background:#e8f7ee;color:var(--ok)}
   .badge.qpos{left:auto;right:8px;background:#fff5e5;color:#b26a00}
@@ -174,17 +171,10 @@
   .srcseg .ico{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;
     font-size:10.5px;font-weight:700;font-style:normal;color:#fff;flex:0 0 auto}
   .srcseg .ico.pb{background:#2f6df6} .srcseg .ico.vd{background:#7a45d6}
-  .srcseg .ico.sq{background:#c05621} .srcseg .ico.dm{background:#0a7d5a}
+  .srcseg .ico.sq{background:#c05621}
   .src{background:#eef3ff!important;color:#2f6df6!important}
   .src.veda{background:#f3ecff!important;color:#7a45d6!important}
   .src.siftq{background:#fff1e8!important;color:#c05621!important}
-  .src.dreamina{background:#e8fff5!important;color:#0a7d5a!important}
-  .tag-pill{display:inline-block;font-size:10px;padding:1px 6px;border-radius:6px;margin-left:6px;font-weight:600;vertical-align:middle}
-  .tag-pill.dm{background:#e8fff5;color:#0a7d5a}
-  .tag-pill.pb{background:#eef3ff;color:#2f6df6}
-  .plat-select{display:flex;gap:6px;margin-bottom:10px}
-  .plat-select button{flex:1;border:1px solid var(--line);background:var(--chip);color:var(--sub);padding:7px;border-radius:8px;font-size:12.5px;cursor:pointer}
-  .plat-select button.on{border-color:var(--brand);background:#eef3ff;color:#2f6df6;font-weight:600}
   .filterseg{margin:0 0 0 auto;width:auto;flex:0 1 auto;gap:3px;max-width:100%}
   .filterseg button{padding:5px 10px;font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;line-height:1.1}
   .filterseg button .fc{min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:rgba(99,112,126,.14);
@@ -193,7 +183,6 @@
   .filterseg button.on .fc{background:var(--brand);color:#fff}
   .filterseg button[data-filter="veda"] .fc{background:rgba(122,69,214,.14);color:#7a45d6}
   .filterseg button[data-filter="siftq"] .fc{background:rgba(192,86,33,.14);color:#c05621}
-  .filterseg button[data-filter="dreamina"] .fc{background:rgba(10,125,90,.14);color:#0a7d5a}
   .filterseg button[data-filter="paba"] .fc{background:rgba(47,109,246,.14);color:#2f6df6}
   /* 设置中心：账号池 + 运行日志默认收纳，展开后两栏 */
   .settings-body{display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -271,7 +260,6 @@
         <button data-src="paba" class="on"><span class="nm"><i class="ico pb">P</i>PabaTV</span><span class="sub">账号池</span></button>
         <button data-src="veda"><span class="nm"><i class="ico vd">V</i>Veda</span><span class="sub">免账号</span></button>
         <button data-src="siftq"><span class="nm"><i class="ico sq">S</i>SiftQ</span><span class="sub">H3 图生视频</span></button>
-        <button data-src="dreamina"><span class="nm"><i class="ico dm">梦</i>即梦</span><span class="sub">账号接管</span></button>
       </div>
       <div id="pabaFields">
         <label class="f">账号</label>
@@ -367,7 +355,6 @@
         <button data-filter="paba">PabaTV</button>
         <button data-filter="veda">Veda Studio</button>
         <button data-filter="siftq">SiftQ</button>
-        <button data-filter="dreamina">即梦</button>
       </div>
     </h3>
     <div class="kpi" id="kpi"></div>
@@ -403,10 +390,6 @@
 <div class="modal" id="addModal" hidden>
   <div class="sheet">
     <h4>新增账号<button id="addClose" aria-label="关闭">×</button></h4>
-    <div class="plat-select" id="addPlatform">
-      <button data-provider="paba" class="on">PabaTV</button>
-      <button data-provider="dreamina">即梦 Dreamina</button>
-    </div>
     <div class="steps" id="addPlatHint" style="margin:0 0 10px">接入 PabaTV 账号池（h3v / h3s / __Host-h3d）。</div>
     <div class="tabs">
       <button data-tab="browser" class="on">浏览器登录</button>
@@ -508,7 +491,6 @@
       <div class="preview-media" id="pvMedia"></div>
       <div class="preview-side">
         <div class="prompt" id="pvPrompt"></div>
-        <div id="pvAsk" hidden></div>
         <div class="kv" id="pvKv"></div>
         <div class="preview-actions" id="pvActions"></div>
       </div>
@@ -523,14 +505,12 @@ const $ = (id) => document.getElementById(id);
 let STATE = { accounts: [], tasks: [], log: [], queue: {}, models: [], limits: {} };
 let VEDA = null; // /api/veda/state 的快照（仅切换来源时拉取）
 let SIFTQ = null; // /api/siftq/state 的快照
-let DREAMINA = null; // /api/dreamina/state 的快照
-// 即梦 UI 开关：上游免费额度收紧（2026-11-26），入口隐藏但后端/账号/产物全保留。
-// 恢复使用：把 true 改回 false 刷新页面即可（也可顺带清掉账号的 cooldownUntil）。
-// 注意：必须在 SOURCE/TASK_FILTER 声明之后执行（下面 IIFE），否则 TDZ 引用错误会让整页脚本崩掉。
-const DREAMINA_UI_HIDDEN = true;
 let SOURCE = localStorage.getItem("fs.source") || "paba";
 let activeAccount = localStorage.getItem("fs.account") || "";
 let TASK_FILTER = localStorage.getItem("fs.taskFilter") || "all"; // all | paba | veda | siftq
+// 兜底：已下线的平台会在 localStorage 里留下旧值，启动时归一到合法取值
+if (!["paba", "veda", "siftq"].includes(SOURCE)) { SOURCE = "paba"; localStorage.setItem("fs.source", "paba"); }
+if (!["all", "paba", "veda", "siftq"].includes(TASK_FILTER)) { TASK_FILTER = "all"; localStorage.setItem("fs.taskFilter", "all"); }
 let TASK_PAGE = 1; // 当前页（1 基）
 let TASK_PAGE_SIZE = Number(localStorage.getItem("fs.pageSize")) || 6; // 每页条数（默认最新 6 条）
 
@@ -559,14 +539,12 @@ const acctById = (id) => STATE.accounts.find((a) => a.id === id) || null;
 
 const PROVIDER_META = {
   paba: { label: "PabaTV", hint: "h3v 体系 · 每账号 15 次/天" },
-  dreamina: { label: "即梦 Dreamina", hint: "字节 passport · agent 会话通道" },
 };
 
 function renderAccountItem(a) {
   const used = a.usage?.consumed ?? 0;
   const limit = a.usage?.limit ?? STATE.limits.freeDailyLimit ?? 15;
   const pct = Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
-  const isDm = (a.provider || "paba") === "dreamina";
   const item = document.createElement("div");
   item.className = "item" + (a.id === activeAccount ? " active" : "") + (a.disabled ? " off" : "");
   item.innerHTML = `
@@ -629,29 +607,27 @@ function renderAccounts() {
   $("acctCount").textContent = list.length;
   const limit = STATE.limits.freeDailyLimit ?? 15;
   const conc = STATE.limits.maxActivePerAccount ?? 2;
-  // 按平台分组统计（即梦 UI 隐藏时不统计/不渲染即梦组）
-  const groups = { paba: [], dreamina: [] };
+  // 按平台分组统计
+  const groups = { paba: [] };
   for (const a of list) (groups[(a.provider || "paba")] ||= []).push(a);
   const onlineCount = (arr) => arr.filter((a) => a.status === "online" && !a.disabled).length;
   $("poolSum").textContent = list.length
-    ? DREAMINA_UI_HIDDEN
-      ? `Paba ${onlineCount(groups.paba)}/${groups.paba.length}`
-      : `Paba ${onlineCount(groups.paba)}/${groups.paba.length} · 即梦 ${onlineCount(groups.dreamina)}/${groups.dreamina.length}`
+    ? `Paba ${onlineCount(groups.paba)}/${groups.paba.length}`
     : "未接入";
   box.innerHTML = "";
   if (!list.length) {
     box.innerHTML = `<div class="hint">还没有账号。下面新增一个，或终端运行 <code>npm run account</code>。</div>`;
     return;
   }
-  // 平台分组渲染：PabaTV 在前、即梦在后（UI 隐藏时跳过即梦组）
-  const groupKeys = DREAMINA_UI_HIDDEN ? ["paba"] : ["paba", "dreamina"];
+  // 平台分组渲染
+  const groupKeys = ["paba"];
   for (const key of groupKeys) {
     const arr = groups[key];
     if (!arr || !arr.length) continue;
     const meta = PROVIDER_META[key] || { label: key, hint: "" };
     const head = document.createElement("div");
     head.className = "plat-group";
-    head.innerHTML = `<span class="src ${key === "dreamina" ? "dreamina" : ""}" style="font-size:11px">${meta.label}</span><span style="font-weight:400;letter-spacing:0">${meta.hint} · ${onlineCount(arr)}/${arr.length} 在线</span>`;
+    head.innerHTML = `<span class="src" style="font-size:11px">${meta.label}</span><span style="font-weight:400;letter-spacing:0">${meta.hint} · ${onlineCount(arr)}/${arr.length} 在线</span>`;
     box.appendChild(head);
     for (const a of arr) box.appendChild(renderAccountItem(a));
   }
@@ -734,32 +710,6 @@ const PROMPT_TEMPLATES = {
       duration: 6, ratio: "9:16",
     },
   ],
-  dreamina: [
-    {
-      name: "电商口播广告",
-      hint: "真人出镜 + 促销",
-      prompt: "明亮整洁的快餐店餐桌旁，一位年轻女性面对镜头亲切分享产品，语气像悄悄安利朋友，桌上摆放丰富餐品，镜头在中景与产品特写间切换，画面可用简洁促销字幕，不生成虚构二维码。口播要求：语速紧凑清晰、嘴型与台词同步、专业不跑调。",
-      duration: 10, ratio: "16:9",
-    },
-    {
-      name: "国风舞蹈短片",
-      hint: "唐装 + 敦煌运镜",
-      prompt: "朱红雕梁门廊前，一位少女身着鎏金点翠唐装，发间流苏步摇，随编钟清音起舞，敦煌飞天式环绕运镜，广袖翻飞，金箔与花瓣随风飘散，慢镜头下形成螺旋星轨，喜庆古风氛围",
-      duration: 10, ratio: "16:9",
-    },
-    {
-      name: "生活vlog片段",
-      hint: "居家 + 自然光",
-      prompt: "洒满阳光的客厅，一只橘猫在窗台伸懒腰，毛发细节清晰，镜头缓慢推近，温暖治愈的居家氛围，柔和自然光，轻微环境声，无台词",
-      duration: 5, ratio: "16:9",
-    },
-    {
-      name: "产品开箱特写",
-      hint: "手部 + 细节",
-      prompt: "干净的白色桌面，双手缓缓打开产品包装盒，取出产品展示了细节质感，微距镜头，柔和棚拍光，背景简洁，突出产品材质与做工，无文字无logo",
-      duration: 5, ratio: "16:9",
-    },
-  ],
 };
 
 // 渲染当前平台的模板列表
@@ -824,13 +774,12 @@ function setSource(src) {
   document.querySelectorAll("#sourceSeg button").forEach((b) => {
     b.classList.toggle("on", b.dataset.src === src);
   });
-  // 即梦与 Paba 都用账号池下拉；Veda/SiftQ 免账号
-  $("pabaFields").hidden = !["paba", "dreamina"].includes(src);
+  // 只有 Paba 用账号池下拉；Veda/SiftQ 免账号
+  $("pabaFields").hidden = src !== "paba";
   // 先按来源把表单切好，别等上游额度回来（网络慢时表单会卡在旧状态）
   renderForm(); renderQuota();
   if (src === "veda") refreshVeda().then(() => { renderQuota(); });
   if (src === "siftq") refreshSiftq().then(() => { renderQuota(); });
-  if (src === "dreamina") refreshDreamina().then(() => { renderQuota(); });
   // 切平台时刷新模板列表（面板开着就立即更新）
   if (typeof renderTemplates === "function" && !$("tplPanel").hidden) renderTemplates();
   else if (typeof renderTemplates === "function") renderTemplates();
@@ -845,7 +794,7 @@ document.querySelectorAll("#sourceSeg button").forEach((b) => { b.onclick = () =
 
 // 生成记录：按平台过滤（纯前端，不重拉上游）
 function setTaskFilter(f) {
-  if (!["all", "paba", "veda", "siftq", "dreamina"].includes(f)) return;
+  if (!["all", "paba", "veda", "siftq"].includes(f)) return;
   TASK_FILTER = f;
   TASK_PAGE = 1; // 切平台回到第一页
   localStorage.setItem("fs.taskFilter", f);
@@ -855,8 +804,8 @@ document.querySelectorAll("#taskFilter button").forEach((b) => { b.onclick = () 
 
 function renderForm() {
   const sel = $("account");
-  // 按当前源隔离账号池：即梦只列 dm- 账号，Paba 只列非 dm- 账号
-  const wantProvider = SOURCE === "dreamina" ? "dreamina" : "paba";
+  // 账号池只装 Paba 账号（其余上游免账号）
+  const wantProvider = "paba";
   const list = STATE.accounts.filter(
     (a) => a.status !== "removed" && !a.disabled && (a.provider || "paba") === wantProvider,
   );
@@ -878,14 +827,10 @@ function renderForm() {
   };
 
   const m = $("model"), r = $("ratio"), d = $("duration");
-  // 清晰度档：Paba 用 768P；即梦 seedance 2.5 只支持 720P；Veda/SiftQ 无
-  $("resField").hidden = !["paba", "dreamina"].includes(SOURCE);
+  // 清晰度档：只有 Paba 有 768P；Veda/SiftQ 无
+  $("resField").hidden = SOURCE !== "paba";
   const resSel = $("resolution");
-  if (SOURCE === "dreamina") {
-    // seedance 2.5 目前只支持 720P（不支持 768P / 1080P）
-    resSel.innerHTML = `<option value="720P">720P</option>`;
-    resSel.value = "720P";
-  } else if (SOURCE === "paba") {
+  if (SOURCE === "paba") {
     resSel.innerHTML = `<option value="768p">768P</option>`;
     resSel.value = "768p";
   }
@@ -903,11 +848,6 @@ function renderForm() {
     d.min = 6; d.max = 15; d.step = 1;
     if (!SIFTQ_DURATIONS.includes(Number(d.value))) d.value = 6;
     $("prompt").placeholder = "用英文描述输入图里要发生的动作，例如：The player lifts the trophy and turns to the crowd.（prompt 真实生效）";
-  } else if (SOURCE === "dreamina") {
-    m.innerHTML = `<option value="dreamina-novel">即梦 · AI 剧本编剧</option>`;
-    r.innerHTML = PABA_ASPECTS.map((a) => `<option>${a}</option>`).join("");
-    d.min = 4; d.max = 30; d.step = 1;
-    $("prompt").placeholder = "用中文自然语言描述画面/动作/镜头/声音，例如：橘猫在阳光窗台伸懒腰，毛发清晰，镜头缓慢推近，无台词。规格（时长/比例/分辨率）服务会自动加前缀。";
   } else {
     r.disabled = false;
     const models = STATE.models || [];
@@ -938,22 +878,6 @@ function renderForm() {
 
 function renderQuota() {
   const line = $("quotaLine");
-  if (SOURCE === "dreamina") {
-    const d = DREAMINA || {};
-    const q = d.quota || {};
-    const online = (d.accounts || []).filter((a) => a.status === "online");
-    const active = q.active ?? 0;
-    const maxActive = d.config?.maxActive ?? 2;
-    const blocked = !online.length || active >= maxActive;
-    line.innerHTML = `<span>即梦 <b>${online.length}</b> 账号在线 · 在途 ${active}/${maxActive} · 今日本机 ${q.done ?? 0} 条成片</span>`;
-    $("btnGen").disabled = blocked;
-    $("genHint").textContent = !online.length
-      ? "没有在线的即梦账号，先到「设置中心 → 账号池」接管/导入登录态。"
-      : active >= maxActive
-        ? "已有视频在生成中，等出片再提交。"
-        : "走即梦 agent 短剧会话通道（seedance 2.5）。上游点数不足时 submit_run 会如实报错；出片自动镜像落盘。";
-    return;
-  }
   if (SOURCE === "veda") {
     const v = VEDA || {};
     const q = v.quota;
@@ -1008,7 +932,7 @@ function renderQuota() {
   }
 
   const picked = $("account").value;
-  // 只统计 Paba 账号：即梦账号不参与 Paba 的额度/在途展示与轮询
+  // 只统计 Paba 账号
   const usable = STATE.accounts.filter(
     (a) => (a.provider || "paba") === "paba" && a.status !== "removed" && !a.disabled && a.status === "online",
   );
@@ -1059,25 +983,23 @@ function renderQueue() {
 
 const isVedaTask = (t) => t.provider === "veda" || t.accountId === "veda";
 const isSiftqTask = (t) => t.provider === "siftq" || t.accountId === "siftq";
-const isDreaminaTask = (t) => t.provider === "dreamina" || String(t.accountId || "").startsWith("dm-");
 
 function renderTasks() {
   const box = $("tasks");
   const all = STATE.tasks;
-  const pabaN = all.filter((t) => !isVedaTask(t) && !isSiftqTask(t) && !isDreaminaTask(t)).length;
+  const pabaN = all.filter((t) => !isVedaTask(t) && !isSiftqTask(t)).length;
   const vedaN = all.filter(isVedaTask).length;
   const siftqN = all.filter(isSiftqTask).length;
-  const dreaminaN = all.filter(isDreaminaTask).length;
   // 过滤按钮：高亮当前项 + 各自数量（短名 + 数字徽章，避免长文案换行）
   document.querySelectorAll("#taskFilter button").forEach((b) => {
     b.classList.toggle("on", b.dataset.filter === TASK_FILTER);
     const f = b.dataset.filter;
-    const n = f === "veda" ? vedaN : f === "paba" ? pabaN : f === "siftq" ? siftqN : f === "dreamina" ? dreaminaN : all.length;
-    const label = f === "all" ? "全部" : f === "paba" ? "PabaTV" : f === "veda" ? "Veda" : f === "siftq" ? "SiftQ" : "即梦";
+    const n = f === "veda" ? vedaN : f === "paba" ? pabaN : f === "siftq" ? siftqN : all.length;
+    const label = f === "all" ? "全部" : f === "paba" ? "PabaTV" : f === "veda" ? "Veda" : "SiftQ";
     b.innerHTML = `${label}<span class="fc">${n}</span>`;
   });
   const tasks = TASK_FILTER === "all" ? all
-    : all.filter((t) => TASK_FILTER === "veda" ? isVedaTask(t) : TASK_FILTER === "siftq" ? isSiftqTask(t) : TASK_FILTER === "dreamina" ? isDreaminaTask(t) : !isVedaTask(t) && !isSiftqTask(t) && !isDreaminaTask(t));
+    : all.filter((t) => TASK_FILTER === "veda" ? isVedaTask(t) : TASK_FILTER === "siftq" ? isSiftqTask(t) : !isVedaTask(t) && !isSiftqTask(t));
   $("taskCount").textContent = TASK_FILTER === "all" ? tasks.length : `${tasks.length}/${all.length}`;
   const done = tasks.filter((t) => t.status === "done");
   const local = tasks.filter((t) => t.asset?.video);
@@ -1091,7 +1013,7 @@ function renderTasks() {
   $("empty").hidden = tasks.length > 0;
   if (!tasks.length) $("empty").textContent = TASK_FILTER === "all"
     ? "还没有记录。提交一条生成，或点「同步全部」拉取上游历史。"
-    : `当前没有 ${{ veda: "Veda Studio", siftq: "SiftQ", dreamina: "即梦", paba: "PabaTV" }[TASK_FILTER] || "该平台"} 的记录，切到「全部」查看其他平台。`;
+    : `当前没有 ${{ veda: "Veda Studio", siftq: "SiftQ", paba: "PabaTV" }[TASK_FILTER] || "该平台"} 的记录，切到「全部」查看其他平台。`;
   box.innerHTML = "";
   const pageSize = TASK_PAGE_SIZE > 0 ? TASK_PAGE_SIZE : 6;
   const totalPages = Math.max(1, Math.ceil(tasks.length / pageSize));
@@ -1104,7 +1026,6 @@ function renderTasks() {
     el.className = "task";
     const isVeda = isVedaTask(t);
     const isSiftq = isSiftqTask(t);
-    const isDreamina = isDreaminaTask(t);
     const rawUrl = t.asset?.video ? "/assets/" + t.asset.video.split("/assets/")[1] : "";
     const cleanUrl = t.asset?.clean?.rel ? "/assets/" + t.asset.clean.rel : "";
     const localUrl = cleanUrl || rawUrl; // 有去水印版优先用
@@ -1118,18 +1039,11 @@ function renderTasks() {
       const stage = STAGE_TEXT[t.stage] || (t.stage ? t.stage : "");
       const step = t.step && t.stepsTotal ? ` ${t.step}/${t.stepsTotal}` : "";
       const pos = t.queuePosition ? `队列第 ${t.queuePosition} 位` : "排队中";
-      const sub = isVeda ? "单卡 RTX 4090 · 2 槽位" : isSiftq ? "MiniMax-H3 · 9:16" : isDreamina ? "即梦 Seedance 2.5 · agent 会话" : "免费队列较慢";
+      const sub = isVeda ? "单卡 RTX 4090 · 2 槽位" : isSiftq ? "MiniMax-H3 · 9:16" : "免费队列较慢";
       media = `<div class="ph">${t.status === "done" ? "成片待同步" : (stage ? stage + step : pos)}<br/><span style="opacity:.6">${sub}</span></div>`;
     }
     const acct = acctById(t.accountId);
     const badge = statusLabel(t.status);
-    // 即梦 agent 反问：needs_input 时展示 agent 的问题 + 去回答入口
-    const askBlock = (isDreamina && t.status === "needs_input") ? `
-      <div class="bizask">
-        <b>💬 即梦 agent 在等你回答</b>
-        ${(t.question || "agent 需要补充信息才能继续生成").replace(/</g, "&lt;").slice(0, 200)}
-        <button data-op="reply">去即梦页面回答</button>
-      </div>` : "";
     // 失败/上游查不到：把原因写在卡上，别只亮一个「失败」让用户猜
     const failRaw = typeof t.failReason === "string" ? t.failReason : (t.failReason?.message || t.error || "");
     const failMsg = (t.status === "failed" || t.status === "stale") && failRaw
@@ -1139,10 +1053,9 @@ function renderTasks() {
       <div class="info">
         <div class="p" title="${(t.prompt || "").replace(/"/g, "&quot;")}">${t.prompt || "(无提示词)"}</div>
         ${failMsg}
-        ${askBlock}
         <div class="tags">
-          <span class="src ${isVeda ? "veda" : isSiftq ? "siftq" : isDreamina ? "dreamina" : ""}">${isVeda ? "VEDA" : isSiftq ? "SIFTQ" : isDreamina ? "即梦" : "PABA"}</span>
-          <span>${acct ? acct.label : (isVeda || isSiftq ? "免账号" : isDreamina ? "agent 会话" : t.accountId)}</span>
+          <span class="src ${isVeda ? "veda" : isSiftq ? "siftq" : ""}">${isVeda ? "VEDA" : isSiftq ? "SIFTQ" : "PABA"}</span>
+          <span>${acct ? acct.label : (isVeda || isSiftq ? "免账号" : t.accountId)}</span>
           <span>${t.duration || "-"}s</span><span>${t.resolution || t.aspectRatio || "-"}</span>
           ${t.billing?.free || isVeda || isSiftq ? "<span>免费</span>" : ""}
           <span>${fmtTime(t.upstreamCreatedAt || t.createdAt)}</span>
@@ -1154,12 +1067,6 @@ function renderTasks() {
         ${rawUrl ? `<button data-op="wm" ${t.asset?.clean ? "disabled" : ""}>${t.asset?.clean ? "已去水印" : "去水印"}</button>` : ""}
         <button data-op="detail">详情</button>
       </div>`;
-    const replyBtn = el.querySelector('[data-op="reply"]');
-    if (replyBtn) replyBtn.onclick = (e) => {
-      e.stopPropagation();
-      window.open("https://dreamina.capcut.com/novel/detail/script?projectId=" + encodeURIComponent(DREAMINA?.session?.projectId || "1502254033156") + "&agent_thread_id=" + encodeURIComponent(DREAMINA?.session?.threadId || "ae8c252a-fc76-5baf-ad40-d7990735e384") + "&entrance_from=novel_page_agent_create", "_blank");
-      toast("已打开即梦会话，在对话框里回答 agent 的提问即可继续");
-    };
     el.querySelector('[data-op="copy"]').onclick = () => {
       $("prompt").value = t.prompt || "";
       $("duration").value = t.duration || 5;
@@ -1246,8 +1153,7 @@ function openPreview(t) {
   if (!t) return;
   const isVeda = isVedaTask(t);
   const isSiftq = isSiftqTask(t);
-  const isDreamina = isDreaminaTask(t);
-  const srcName = isVeda ? "VEDA" : isSiftq ? "SIFTQ" : isDreamina ? "即梦" : "PABA";
+  const srcName = isVeda ? "VEDA" : isSiftq ? "SIFTQ" : "PABA";
   const rawUrl = t.asset?.video ? "/assets/" + t.asset.video.split("/assets/")[1] : "";
   const cleanUrl = t.asset?.clean?.rel ? "/assets/" + t.asset.clean.rel : "";
   const localUrl = cleanUrl || rawUrl; // 详情也优先去水印版
@@ -1271,22 +1177,11 @@ function openPreview(t) {
   }
 
   $("pvPrompt").textContent = t.prompt || "(无提示词)";
-  // 即梦反问：详情里也展示
-  const pvAsk = $("pvAsk");
-  if (pvAsk) {
-    if (isDreamina && t.status === "needs_input") {
-      pvAsk.hidden = false;
-      pvAsk.innerHTML = `<div class="bizask"><b>💬 agent 在等你回答</b>${(t.question || "需要补充信息").replace(/</g, "&lt;").slice(0, 400)}<button data-op="reply">去即梦页面回答</button></div>`;
-      pvAsk.querySelector('[data-op="reply"]').onclick = () => {
-        window.open("https://dreamina.capcut.com/novel/detail/script?projectId=" + encodeURIComponent(DREAMINA?.session?.projectId || "1502254033156") + "&agent_thread_id=" + encodeURIComponent(DREAMINA?.session?.threadId || "ae8c252a-fc76-5baf-ad40-d7990735e384") + "&entrance_from=novel_page_agent_create", "_blank");
-      };
-    } else { pvAsk.hidden = true; pvAsk.innerHTML = ""; }
-  }
 
   const rows = [
     ["状态", badge],
     ["来源", srcName],
-    ["账号", acct ? acct.label : (isVeda || isSiftq ? "免账号" : isDreamina ? "agent 会话" : t.accountId || "-")],
+    ["账号", acct ? acct.label : (isVeda || isSiftq ? "免账号" : t.accountId || "-")],
     ["时长", t.duration ? `${t.duration}s` : "-"],
     ["规格", t.resolution || t.aspectRatio || "-"],
     ["免费", (t.billing?.free || isVeda || isSiftq) ? "是" : "否"],
@@ -1320,7 +1215,6 @@ function openPreview(t) {
     if (localUrl) window.open(localUrl, "_blank");
     else if (isVeda) window.open("https://veda.hanxiao.run/#/job/" + encodeURIComponent(t.upstreamId), "_blank");
     else if (isSiftq) window.open("https://siftq.com/minimax-h3/try", "_blank");
-    else if (isDreamina) toast("即梦产物请在 agent 会话里查看");
     else window.open("https://www.paba.tv/v1/videos/" + t.upstreamId + "/content", "_blank");
   });
   if (isVeda && !["done", "failed", "cancelled"].includes(t.status)) {
@@ -1370,9 +1264,6 @@ function renderSyncInfo() {
   } else if (SOURCE === "siftq") {
     $("siteEntry").href = SIFTQ?.entryPage || "https://siftq.com/minimax-h3/try";
     $("siteEntry").textContent = "打开 SiftQ ↗";
-  } else if (SOURCE === "dreamina") {
-    $("siteEntry").href = "https://dreamina.capcut.com/ai-tool/novel";
-    $("siteEntry").textContent = "打开即梦 ↗";
   } else if (STATE.siteEntry) {
     $("siteEntry").href = STATE.siteEntry;
     $("siteEntry").textContent = "打开原站 ↗";
@@ -1395,17 +1286,10 @@ async function refreshSiftq() {
   return SIFTQ;
 }
 
-async function refreshDreamina() {
-  try { DREAMINA = await api("/api/dreamina/state"); }
-  catch (e) { DREAMINA = { ok: false, error: e.message }; }
-  return DREAMINA;
-}
-
 async function refresh() {
   STATE = await api("/api/state");
   if (SOURCE === "veda") await refreshVeda();
   if (SOURCE === "siftq") await refreshSiftq();
-  if (SOURCE === "dreamina") await refreshDreamina();
   // 同步 source 按钮高亮（首屏 SOURCE 可能来自 localStorage）
   document.querySelectorAll("#sourceSeg button").forEach((b) => {
     b.classList.toggle("on", b.dataset.src === SOURCE);
@@ -1436,8 +1320,7 @@ async function runPrecheck() {
   const icon = { error: "⛔", warn: "⚠️", info: "ℹ️" };
   box.className = "precheck-box " + cls;
   box.hidden = false;
-  box.innerHTML = out.issues.map((i) => `<div class="pi">${icon[i.level] || "•"} ${i.msg}</div>`).join("")
-    + (out.normalized && provider === "dreamina" ? `<div class="pv"><i>实际发送：</i>${out.normalized.slice(0, 120)}${out.normalized.length > 120 ? "…" : ""}</div>` : "");
+  box.innerHTML = out.issues.map((i) => `<div class="pi">${icon[i.level] || "•"} ${i.msg}</div>`).join("");
   if (out.level === "error") { toast("预检未通过，请看下方红字提示", true); return false; }
   if (out.level === "warn") {
     // warn：先说清可能后果，让用户明确决定要不要照发（避免提交后被 agent 反问干等）
@@ -1533,18 +1416,6 @@ $("btnGen").onclick = async () => {
         }),
       });
       toast(out.deduped ? "同参数刚提交过，已复用 " + out.upstreamId : `已提交 ${out.upstreamId} · 今日剩余 ${out.remaining ?? "?"} 条`);
-    } else if (SOURCE === "dreamina") {
-      const out = await api("/api/dreamina/generate", {
-        method: "POST",
-        body: JSON.stringify({
-          accountId: $("account").value || undefined,
-          prompt,
-          duration: Number($("duration").value),
-          aspect: $("ratio").value,
-          resolution: $("resolution").value || "720P",
-        }),
-      });
-      toast(out.deduped ? "同参数刚提交过，已复用 " + out.upstreamId : `已提交即梦 ${out.upstreamId} · 出片后自动镜像，约 5-8 分钟`);
     } else {
       const out = await api("/api/generate", {
         method: "POST",
@@ -1578,15 +1449,6 @@ $("btnSync").onclick = async () => {
   try {
     if (SOURCE === "veda") { await api("/api/veda/sync", { method: "POST" }); await refresh(); toast("Veda 已对账"); return; }
     if (SOURCE === "siftq") { await api("/api/siftq/sync", { method: "POST" }); await refresh(); toast("SiftQ 已对账"); return; }
-    if (SOURCE === "dreamina") {
-      const id = $("account").value;
-      if (id) await api(`/api/accounts/${id}/sync`, { method: "POST" });
-      else {
-        const dm = STATE.accounts.filter((a) => (a.provider || "paba") === "dreamina" && a.status !== "removed");
-        for (const a of dm) if (a.status === "online") await api(`/api/accounts/${a.id}/sync`, { method: "POST" }).catch(() => {});
-      }
-      await refresh(); toast("即梦登录态已校验"); return;
-    }
     const id = $("account").value;
     if (id) await api(`/api/accounts/${id}/sync`, { method: "POST" }); else await api("/api/sync", { method: "POST" });
     await refresh();
@@ -1635,34 +1497,14 @@ document.querySelectorAll("#addModal .tabs button").forEach((b) => {
   b.onclick = () => switchTab(b.dataset.tab);
 });
 
-// 新增账号时选的平台：决定 provider、cookie 提示文案、id 前缀
-let ADD_PROVIDER = "paba";
-const PLAT_HINT = {
-  paba: "接入 PabaTV 账号池（h3v / h3s / __Host-h3d）。",
-  dreamina: "接入即梦 Dreamina（字节 passport：sessionid / sid_tt / uid_tt / ttwid / msToken）。导出时请复制 .capcut.com 域下的登录 cookie。",
-};
-document.querySelectorAll("#addPlatform button").forEach((b) => {
-  b.onclick = () => {
-    ADD_PROVIDER = b.dataset.provider;
-    document.querySelectorAll("#addPlatform button").forEach((x) => x.classList.toggle("on", x === b));
-    $("addPlatHint").textContent = PLAT_HINT[ADD_PROVIDER];
-    $("addCookies").placeholder = ADD_PROVIDER === "dreamina"
-      ? '[{"name":"sessionid","value":"...","domain":".capcut.com"},{"name":"sid_tt","value":"..."},{"name":"uid_tt","value":"..."},{"name":"ttwid","value":"..."}]'
-      : '[{"name":"h3v","value":"...","path":"/","httpOnly":true},{"name":"h3s","value":"...","path":"/","httpOnly":true},{"name":"__Host-h3d","value":"...","path":"/","httpOnly":true}]';
-    // 即梦不支持密码登录（滑块验证），隐藏该 tab
-    const pwTab = document.querySelector('#addModal .tabs button[data-tab="password"]');
-    if (pwTab) pwTab.style.display = ADD_PROVIDER === "dreamina" ? "none" : "";
-    if (ADD_PROVIDER === "dreamina" && document.querySelector('#addModal .tabs button[data-tab="password"].on')) switchTab("cookie");
-  };
-});
+// 新增账号只支持 PabaTV（h3v 体系）
+const ADD_PROVIDER = "paba";
 
 async function createAccount(label, backend, btn, busyText) {
   const provider = ADD_PROVIDER;
   const name = (label || "").trim() || `账号${STATE.accounts.length + 1}`;
   let id = name.toLowerCase().replace(/[^\w-]/g, "-").replace(/^-+/, "");
   if (!id || /^-+$/.test(id)) id = `acct-${Date.now().toString(36)}`;
-  // Dreamina 账号强制 dm- 前缀，避免与 Paba 账号 cookie/usage 文件串号
-  if (provider === "dreamina" && !id.startsWith("dm-")) id = `dm-${id}`;
   const old = btn.textContent;
   btn.disabled = true; btn.textContent = busyText;
   try {
@@ -1696,12 +1538,10 @@ $("addBrowserGo").onclick = async () => {
 };
 
 $("openLoginPage").onclick = async () => {
-  const site = ADD_PROVIDER === "dreamina" ? "https://dreamina.capcut.com/ai-tool/novel" : "https://www.paba.tv/#video";
+  const site = "https://www.paba.tv/#video";
   try { await api(`/api/open-site?url=${encodeURIComponent(site)}`, { method: "POST" }); }
   catch (e) { toast(e.message, true); return; }
-  toast(ADD_PROVIDER === "dreamina"
-    ? "已打开即梦，登录后 F12 → Application → Cookies，复制 .capcut.com 域下的 sessionid / sid_tt / uid_tt / ttwid / msToken"
-    : "已用系统浏览器打开 paba.tv，登录后按 F12 → Application → Cookies 复制 h3v / h3s / __Host-h3d");
+  toast("已用系统浏览器打开 paba.tv，登录后按 F12 → Application → Cookies 复制 h3v / h3s / __Host-h3d");
 };
 
 $("addCookieGo").onclick = async () => {
@@ -2019,20 +1859,6 @@ function connect() {
   es.addEventListener("sync_error", (e) => { const d = JSON.parse(e.data); toast("同步失败：" + d.message, true); refresh(); });
   es.addEventListener("login", (e) => { if (JSON.parse(e.data).phase === "ok") toast("账号授权成功"); });
   es.addEventListener("log", () => refresh());
-}
-
-// 即梦入口隐藏（变量已全部声明后执行）
-if (DREAMINA_UI_HIDDEN) {
-  // 注意：必须用内联 style.display="none"，CSS 里 .srcseg button/.tabs button 显式设置了 display，
-  // 会覆盖 [hidden] 的 UA 默认 display:none，仅设 hidden 属性不生效。
-  document
-    .querySelectorAll('[data-src="dreamina"], [data-filter="dreamina"], [data-provider="dreamina"]')
-    .forEach((el) => { el.hidden = true; el.style.display = "none"; el.disabled = true; });
-  if (SOURCE === "dreamina") { SOURCE = "paba"; localStorage.setItem("fs.source", "paba"); }
-  if (TASK_FILTER === "dreamina") { TASK_FILTER = "all"; localStorage.setItem("fs.taskFilter", "all"); }
-  document.querySelectorAll("#sourceSeg button").forEach((b) => {
-    b.classList.toggle("on", b.dataset.src === SOURCE);
-  });
 }
 
 document.querySelectorAll("#sourceSeg button").forEach((b) => {

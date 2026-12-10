@@ -29,7 +29,7 @@ import path from "node:path";
 // 预设：基准分辨率 + 水印框（x,y,w,h）。换算时按输入宽高等比缩放。
 const PRESETS = {
   "paba-tv": { baseW: 1344, baseH: 768, boxes: [[1148, 704, 176, 40]] },
-  // 即梦 Dreamina（1280×720 实测）：
+  // 即梦 Dreamina（已下线，预置保留用于处理历史成片）：
   //   右下 "✦ DreaminaAI"（白字边界 x938-1251 / y640-691）
   //   左上 "AI" 圆角标识（亮像素 x16-48 / y16-39）
   dreamina: {

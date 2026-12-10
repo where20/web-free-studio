@@ -66,41 +66,12 @@ export const SIFTQ = {
 };
 
 /**
- * 第四个上游：即梦 Dreamina（字节 passport 登录体系，AI 剧本/短剧工作台）。
- * 与 PabaTV 最大的差异：身份走 /passport/web/account/info，cookie 是字节全家桶
- * （sessionid / sid_tt / uid_tt / ttwid…），域名 .capcut.com，且没有任务列表接口。
- * 只接管真实登录态，不伪造身份 / 不换出口 IP / 不刷额度。
- */
-export const DREAMINA = {
-  origin: "https://dreamina.capcut.com",
-  novelPage: "https://dreamina.capcut.com/ai-tool/novel",
-  accountId: "dreamina",
-  // 账号层已接通；生成走 agent 短剧会话通道（2026-11-25 抓到完整协议）
-  apiBase: "https://mweb-api-sg.capcut.com",
-  appId: "513641",
-  agentName: "pippit_nest_novel_agent",
-  dailyCreditsFallback: Number(process.env.DREAMINA_DAILY_LIMIT || 20),
-  // 同一 thread 并发提交会打爆 agent 的 LLM 网关（实测 HTTP 429 → 上游回
-  // 「伺服器忙碌中，請稍後再試」/ The server is busy），默认串行只跑 1 条。
-  maxActive: Number(process.env.DREAMINA_MAX_ACTIVE || 1),
-  // 账号被 LLM 网关 429 后的冷却时长：冷却期内不再往这个号派活，多账号时自动切下一个
-  accountCooldownMs: Number(process.env.DREAMINA_COOLDOWN_MS || 15 * 60_000),
-  pollActiveMs: Number(process.env.DREAMINA_POLL_MS || 10_000),
-  pollIdleMs: Number(process.env.DREAMINA_POLL_IDLE_MS || 60_000),
-  // 会话级参数：默认取用户已建好的短剧会话，可用环境变量覆盖或未来接「新对话」端点自动创建
-  projectId: process.env.DREAMINA_PROJECT_ID || "1502254033156",
-  threadId: process.env.DREAMINA_THREAD_ID || "ae8c252a-fc76-5baf-ad40-d7990735e384",
-  workspaceId: process.env.DREAMINA_WORKSPACE_ID || "7711929361842110482",
-  paths: {
-    submit: "/api/biz/v3/agent/submit_run",
-    thread: "/api/biz/v3/agent/get_thread",
-    queryArtifact: "/api/biz/v3/asset/query_artifact",
-  },
-};
-
-/**
  * 平台差异集中在这里；lane / cookies / sync / api 一律按 account.provider 取值。
  * 缺省一律 paba，保证既有账号行为零变化。
+ *
+ * 2026-12-10：即梦 Dreamina 已整体下线（字节 passport 登录必须过滑块，
+ * 没有可程序化的密码登录端点，只能靠 Cookie 导入/ego 接管；上游免费额度
+ * 也已在 11-26 收紧）。浏览器通道依赖面因此从 2 个 provider 收到 1 个。
  */
 export const PROVIDERS = {
   paba: {
@@ -119,25 +90,6 @@ export const PROVIDERS = {
     loginPath: "/auth/account/login",
     parseMe: (j) => ({ ok: j?.ok === true, user_id: j?.user_id }),
     hasListTasks: true,
-  },
-  dreamina: {
-    id: "dreamina",
-    origin: DREAMINA.origin,
-    videoPage: DREAMINA.novelPage,
-    loginPage: DREAMINA.novelPage,
-    challengePage: null,
-    contentHost: null,
-    cookieDomain: ".capcut.com",
-    cookieNames: ["sessionid", "sessionid_ss", "sid_tt", "uid_tt", "uid_tt_ss", "ttwid", "msToken"],
-    identityCookie: "sessionid",
-    cookieDomainRe: /capcut\.com$/,
-    cookieSetUrl: "https://dreamina.capcut.com/",
-    mePath:
-      "/passport/web/account/info/?aid=513641&account_sdk_source=web&sdk_version=2.1.10-tiktok&language=zh-CN",
-    loginPath: null, // 字节登录带滑块/验证码，走浏览器人工登录或 cookie 导入
-    parseMe: (j) => ({ ok: Boolean(j?.data?.user_id_str), user_id: j?.data?.user_id_str }),
-    hasListTasks: false,
-    creditUrl: "https://commerce-api-sg.capcut.com/commerce/v1/benefits/user_credit",
   },
 };
 
