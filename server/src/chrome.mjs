@@ -55,6 +55,12 @@ export class Browser {
       "--disable-blink-features=AutomationControlled",
       "--disable-session-crashed-bubble",
       "--restore-last-session=false",
+      // Chrome 111+ 默认拒绝跨源 WebSocket 握手，不放开这个开关
+      // /json/new 拿到的 webSocketDebuggerUrl 一连就断，报「CDP 已断开」
+      "--remote-allow-origins=*",
+      // 受管环境（容器/沙箱/CI）里 Chromium 自带沙箱 init 会失败并整进程退出，
+      // 表现为「端口就绪后立刻掉线」。默认关掉；要保留沙箱设 CHROME_SANDBOX=1
+      ...(process.env.CHROME_SANDBOX === "1" ? [] : ["--no-sandbox"]),
       "--lang=zh-CN",
       "--window-size=1280,900",
       "about:blank",
