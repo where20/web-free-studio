@@ -1,0 +1,70 @@
+#!/bin/sh
+# pre-commit —— 项目侧：提交前先体检「技能契约」是否还对得上
+#
+# 为什么放在项目这边：
+#   契约漂移的**起因**在项目（改了路由/字段/通道）。
+#   在项目提交前拦一次，比事后在技能里发现强。
+#
+# 装法（一次即可）：
+#   cd <项目根> && git config core.hooksPath .githooks
+#
+# 没装也不影响：技能侧还有 wfs-contract-check.mjs 可以随时手动跑。
+#
+# 行为：
+#   发现漂移 → 提示 + 列出要改什么，**不阻断提交**（避免把开发卡死）
+#   想阻断 → 设环境变量 WFS_STRICT=1
+#
+# 环境变量：
+#   WFS_SKILL_DIR  技能目录（默认按常见位置找）
+#   WFS_STRICT=1   有 error 时返回非 0，阻断提交
+#   WFS_SKIP_HOOK=1 跳过
+
+[ -n "$WFS_SKIP_HOOK" ] && exit 0
+
+# 只在真正有改动的提交里跑（跳过 --amend / merge 期间的自动提交）
+if [ -n "$2" ]; then
+  # $2 是被提交的路径列表；全是文档/记忆文件就不必体检
+  case "$2" in
+    *.md|*.txt) exit 0 ;;
+  esac
+fi
+
+HOME_DIR="${HOME}"
+SKILL_DIR="${WFS_SKILL_DIR:-}"
+
+# 没指定就按常见位置找
+if [ -z "$SKILL_DIR" ]; then
+  for c in \
+    "$HOME_DIR/Desktop/WorkSpace/where2/xaSkills/web-free-studio" \
+    "$HOME_DIR/.workbuddy/skills/web-free-studio" \
+    "$HOME_DIR/.agents/skills/web-free-studio" \
+    "$HOME_DIR/xaSkills/web-free-studio"
+  do
+    [ -f "$c/scripts/wfs-contract-check.mjs" ] && SKILL_DIR="$c" && break
+  done
+fi
+
+[ -z "$SKILL_DIR" ] && exit 0
+[ -f "$SKILL_DIR/scripts/wfs-contract-check.mjs" ] || exit 0
+
+OUT="$(node "$SKILL_DIR/scripts/wfs-contract-check.mjs" --static 2>&1)"
+RC=$?
+
+# 两条线都要看：
+#   ✖ error      → 契约真断了（路由没了/字段没了），技能会坏
+#   ! [快照] 警   → 项目改了但技能没 pull，契约快照已落后
+if printf '%s' "$OUT" | grep -qE '^✖|! \[快照\]'; then
+  echo ""
+  echo "⚠ 技能契约体检发现问题（项目改动可能让技能对不上）："
+  printf '%s\n' "$OUT" | grep -E '^[✖!]' | head -10
+  echo ""
+  echo "  修法：node $SKILL_DIR/scripts/wfs-sync.mjs pull   （重新生成契约快照）"
+  echo "  细节：node $SKILL_DIR/scripts/wfs-contract-check.mjs"
+  echo ""
+  if [ "$WFS_STRICT" = "1" ] && printf '%s' "$OUT" | grep -q '^✖'; then
+    echo "  WFS_STRICT=1 且存在 error → 阻断提交。"
+    exit 1
+  fi
+fi
+
+exit 0
