@@ -2,7 +2,8 @@
 import process from "node:process";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { chromePath, RUNTIME, DATA_DIR, ASSET_DIR } from "./src/config.mjs";
+import os from "node:os";
+import { chromePath, RUNTIME, DATA_DIR, ASSET_DIR, ROOT } from "./src/config.mjs";
 import { listAccounts, upsertAccount, logEvent, load, getUsage } from "./src/store.mjs";
 import { loginAccount, syncOne, solveChallengeFor, generate, startServer, seedCookies } from "./src/api.mjs";
 import { startScheduler, syncAll } from "./src/sync.mjs";
@@ -41,6 +42,11 @@ async function doctor() {
   const upstream = await fetch("https://www.paba.tv/", { method: "HEAD" })
     .then((r) => `${r.status}`)
     .catch((e) => `ERR ${e.message}`);
+
+  // 技能契约体检：项目改了路由/字段后，技能侧（xaSkills/web-free-studio）可能对不上。
+  // 这里主动报一次，别等技能那边报错才发现。
+  const skillLine = await checkSkillContract();
+
   console.log(
     [
       `node        ${node} ${Number(node.slice(1).split(".")[0]) >= 22 ? "✅" : "❌ 需要 >= 22"}`,
@@ -50,8 +56,48 @@ async function doctor() {
       `headless    ${RUNTIME.headless ? "on（HEADED=1 可关）" : "off"}`,
       `api port    ${RUNTIME.port}`,
       `paba auto   ${process.env.PABA_AUTO === "1" ? "on" : "off（默认，需手动同步）"}`,
-    ].join("\n"),
+      skillLine,
+    ]
+      .filter(Boolean)
+      .join("\n"),
   );
+}
+
+/**
+ * 找技能目录并跑契约体检。技能不存在 → 不打扰（技能是可选组件）。
+ */
+async function checkSkillContract() {
+  const candidates = [
+    process.env.WFS_SKILL_DIR,
+    path.join(os.homedir(), "Desktop", "WorkSpace", "where2", "xaSkills", "web-free-studio"),
+    path.join(os.homedir(), ".workbuddy", "skills", "web-free-studio"),
+    path.join(os.homedir(), ".agents", "skills", "web-free-studio"),
+  ].filter(Boolean);
+  let skillDir = null;
+  for (const c of candidates) {
+    try {
+      await fs.access(path.join(c, "scripts", "wfs-contract-check.mjs"));
+      skillDir = c;
+      break;
+    } catch {}
+  }
+  if (!skillDir) return null;
+  try {
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [path.join(skillDir, "scripts", "wfs-contract-check.mjs"), "--static"],
+      { cwd: ROOT, timeout: 30000 },
+    );
+    const bad = stdout.split("\n").filter((l) => /^✖/.test(l));
+    const warn = stdout.split("\n").filter((l) => /^! \[快照\]/.test(l));
+    if (bad.length) return `skill契约   ❌ ${bad.length} 处漂移 → ${skillDir}/scripts/wfs-sync.mjs pull`;
+    if (warn.length) return `skill契约   ⚠ 快照落后 → ${skillDir}/scripts/wfs-sync.mjs pull`;
+    return `skill契约   ✅ 与 ${skillDir} 一致`;
+  } catch (e) {
+    return `skill契约   ? 体检未通过（${(e.message || "").slice(0, 40)}）`;
+  }
 }
 
 async function accountAdd() {
