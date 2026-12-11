@@ -357,11 +357,12 @@ export function pickVideoUrl(job) {
  * 策略：Range 分块续传（服务端实测支持 206 + accept-ranges: bytes）+ 失败重试。
  * ⚠️ 服务端 HEAD 返回 405，不能用 HEAD 探大小；从首次响应的 content-range 里拿 total。
  */
-export async function mirrorVeda(jobId, url, fp = null) {
+export async function mirrorVeda(jobId, url, fp = null, { dirBase = ASSET_DIR } = {}) {
   const day = new Date().toISOString().slice(0, 10);
-  const dir = path.join(ASSET_DIR, day);
+  const dir = path.join(dirBase, day);
   await fs.mkdir(dir, { recursive: true });
   const file = path.join(dir, `veda-${jobId}.mp4`);
+  const part = `${file}.part`;
 
   const baseHeaders = {
     "user-agent": UA,
@@ -372,26 +373,59 @@ export async function mirrorVeda(jobId, url, fp = null) {
       : {}),
   };
 
-  let have = 0;
+  const sizeOf = async (p) => {
+    try {
+      return (await fs.stat(p)).size;
+    } catch {
+      return 0;
+    }
+  };
+
+  // 一律写到 .part 再原子改名：原实现直接 appendFile 到成品，一旦重试就多追加一整份，
+  // 会把 1.7MB 的片子堆成 8MB / 47MB 的坏文件（实测 j_01M9FK7KHS1Y1D7QZ57R0CSSY1）。
+  let have = await sizeOf(part);
   let total = 0;
-  for (let i = 0; i < 120; i++) {
+  let done = false;
+
+  for (let i = 0; i < 120 && !done; i++) {
     const headers = { ...baseHeaders };
     if (have > 0) headers.range = `bytes=${have}-`;
+    let status = 0;
     let buf = null;
     try {
       const res = await fetch(url, { headers, signal: AbortSignal.timeout(4 * 60_000) });
-      if (!res.ok && res.status !== 206) {
-        throw new VedaError(`产物下载失败 ${res.status}`, { code: "mirror_failed", status: res.status });
-      }
+      status = res.status;
       const cr = res.headers.get("content-range");
-      if (cr) total = Number(cr.split("/")[1]) || total;
-      if (have > 0 && res.status === 200) {
-        // 服务端不支持续传、每次都回全量 → 直接重写文件，不能追加
-        await fs.writeFile(file, Buffer.alloc(0));
+      const crTotal = cr ? Number(cr.split("/")[1]) || 0 : 0;
+
+      if (status === 416) {
+        // 416 = 起点 ≥ 远端总长。要么分片正好完整，要么分片比远端还大（旧版膨胀残留）
+        if (crTotal && have === crTotal) {
+          total = crTotal;
+          done = true;
+          break;
+        }
+        await fs.rm(part, { force: true });
         have = 0;
+        continue;
       }
+      if (!res.ok && status !== 206) {
+        throw new VedaError(`产物下载失败 ${status}`, { code: "mirror_failed", status });
+      }
+      if (crTotal) total = crTotal;
       buf = Buffer.from(await res.arrayBuffer());
+      if (status === 200) {
+        // 全量响应没有 content-range，总长只能以本次 body 为准。
+        // 原缺陷：这里不置 total → 循环永不结束 → 立刻用 EOF 偏移再请求 → 416。
+        total = buf.length;
+        if (have > 0) {
+          await fs.rm(part, { force: true }); // 服务端不认续传，不能往旧分片后面追加
+          have = 0;
+        }
+      }
     } catch (e) {
+      // 4xx（除 416）是确定性拒绝，重试只会空刷，直接抛
+      if (e instanceof VedaError && e.status && e.status < 500 && e.status !== 416) throw e;
       if (i >= 119) throw e;
       await new Promise((r) => setTimeout(r, 2500));
       continue;
@@ -400,11 +434,24 @@ export async function mirrorVeda(jobId, url, fp = null) {
       await new Promise((r) => setTimeout(r, 2000));
       continue;
     }
-    await fs.appendFile(file, buf);
+    await fs.appendFile(part, buf);
     have += buf.length;
-    if (total && have >= total) break;
+    if (status === 200 || (total && have >= total)) done = true;
   }
-  const bytes = (await fs.stat(file)).size;
-  if (bytes < 1024) throw new VedaError(`产物异常（${bytes}B）`, { code: "mirror_failed" });
+
+  if (!done) {
+    throw new VedaError(`产物下载未完成（${have}/${total || "?"}B）`, { code: "mirror_failed" });
+  }
+  const bytes = await sizeOf(part);
+  if (bytes < 1024) {
+    await fs.rm(part, { force: true });
+    throw new VedaError(`产物异常（${bytes}B）`, { code: "mirror_failed" });
+  }
+  if (total && bytes !== total) {
+    await fs.rm(part, { force: true });
+    throw new VedaError(`产物字节不符（${bytes}/${total}B）`, { code: "mirror_failed" });
+  }
+  await fs.rm(file, { force: true });
+  await fs.rename(part, file);
   return { file, bytes, rel: `${day}/veda-${jobId}.mp4` };
 }
